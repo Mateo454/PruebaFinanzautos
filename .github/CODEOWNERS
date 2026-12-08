@@ -1,0 +1,17 @@
+# Estos archivos los tiene que revisar alguien de seguridad antes de entrar a main.
+# Por sí solo, CODEOWNERS pide una única aprobación de cualquiera de la lista. Las dos
+# aprobaciones salen de la protección de rama (required_approving_review_count = 2 y
+# require_code_owner_reviews = true), que está explicada en docs/seguridad-pipeline.md.
+# Con dos nombres, el autor de un PR no junta dos aprobaciones ajenas. Lo mejor es usar un
+# equipo de tres o más personas, por ejemplo @org/security-reviewers.
+/Dockerfile                  @Mateo454 @revisor-seguridad-2
+/.github/                    @Mateo454 @revisor-seguridad-2
+/infra/                      @Mateo454 @revisor-seguridad-2
+/package.json                @Mateo454 @revisor-seguridad-2
+/package-lock.json           @Mateo454 @revisor-seguridad-2
+/security/                   @Mateo454 @revisor-seguridad-2
+/.semgrep/                   @Mateo454 @revisor-seguridad-2
+/.zap/                       @Mateo454 @revisor-seguridad-2
+/.gitleaks.toml              @Mateo454 @revisor-seguridad-2
+/.githooks/                  @Mateo454 @revisor-seguridad-2
+/openapi.json                @Mateo454 @revisor-seguridad-2
