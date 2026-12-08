@@ -1,0 +1,7 @@
+node_modules/
+test/
+*.pdf
+.env
+.env.*
+Dockerfile
+.dockerignore

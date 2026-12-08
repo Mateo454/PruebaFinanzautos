@@ -1,0 +1,40 @@
+# Entorno de demostración: la aplicación del pipeline y el laboratorio VAPT ya corregido.
+# Los secretos salen de un archivo .env que no se versiona (ver .env.example).
+# Los puertos se publican solo en 127.0.0.1 para que no queden expuestos a la red local.
+
+x-endurecido: &endurecido
+  read_only: true
+  tmpfs:
+    - /tmp
+  cap_drop:
+    - ALL
+  security_opt:
+    - no-new-privileges:true
+  restart: unless-stopped
+
+services:
+  app:
+    <<: *endurecido
+    build: .
+    image: pruebafinanzautos-app:local
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      JWT_SECRET: ${JWT_SECRET:?Falta JWT_SECRET en .env}
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/health"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+
+  vapt-lab:
+    <<: *endurecido
+    build: ./vapt-lab
+    image: pruebafinanzautos-vapt-lab:local
+    ports:
+      - "127.0.0.1:4000:4000"
+    environment:
+      ADMIN_API_KEY: ${ADMIN_API_KEY:?Falta ADMIN_API_KEY en .env}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Falta ADMIN_PASSWORD en .env}
+      JWT_SECRET: ${JWT_SECRET:?Falta JWT_SECRET en .env}
+      FETCH_ALLOWED_HOSTS: ${FETCH_ALLOWED_HOSTS:-example.com}
