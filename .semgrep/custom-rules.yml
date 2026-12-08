@@ -1,0 +1,28 @@
+rules:
+  - id: custom-express-jwt-no-algorithms
+    languages: [javascript]
+    severity: ERROR
+    metadata:
+      category: security
+      cwe: "CWE-347"
+    message: "jwt.verify() debe definir explícitamente { algorithms: ['HS256'] }."
+    patterns:
+      - pattern: jwt.verify($TOKEN, $SECRET, ...)
+      - pattern-not: |
+          jwt.verify($TOKEN, $SECRET, { algorithms: [...], ... }, ...)
+
+  - id: custom-express-hardcoded-secret-fallback
+    languages: [javascript]
+    severity: ERROR
+    metadata:
+      category: security
+      cwe: "CWE-798"
+    message: "No uses secretos quemados como fallback en process.env."
+    patterns:
+      - pattern-either:
+          - pattern: process.env.$KEY || "..."
+          - pattern: process.env.$KEY ?? "..."
+      - pattern-not: process.env.$KEY || ""
+      - pattern-not: process.env.$KEY || ''
+      - pattern-not: process.env.$KEY ?? ""
+      - pattern-not: process.env.$KEY ?? ''

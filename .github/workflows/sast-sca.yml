@@ -1,0 +1,130 @@
+name: A - SAST + SCA + SBOM
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  SEMGREP_VERSION: "1.99.0"
+  TRIVY_VERSION: "0.77.0"
+
+jobs:
+  sast:
+    name: SAST (Semgrep)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # --baseline-commit necesita el historial
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Instalar Semgrep
+        run: pip install --quiet "semgrep==${SEMGREP_VERSION}" "setuptools<81"
+
+      - name: Validar reglas propias
+        run: semgrep scan --validate --config .semgrep/custom-rules.yml --metrics=off
+
+      - name: Escaneo con Semgrep
+        env:
+          SEMGREP_SEND_METRICS: "off"
+        run: |
+          # En un PR solo nos interesa lo nuevo frente a la rama base.
+          BASELINE=""
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            BASELINE="--baseline-commit ${{ github.event.pull_request.base.sha }}"
+          fi
+          semgrep scan \
+            --config .semgrep/custom-rules.yml \
+            --config p/javascript --config p/nodejs --config p/secrets \
+            --exclude node_modules --exclude "*.test.js" \
+            --jobs 2 --timeout 30 --metrics=off ${BASELINE} \
+            --json --output semgrep-report.json \
+            src
+
+      - name: Gate SAST
+        run: node .github/scripts/check-semgrep.js semgrep-report.json security/suppressions.json
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: semgrep-report-${{ github.run_number }}
+          path: semgrep-report.json
+          if-no-files-found: ignore
+          retention-days: 30
+
+  sca-sbom:
+    name: SCA (Trivy) + SBOM CycloneDX
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Caché de Trivy y su base de datos
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/trivy
+            ~/trivy-bin
+          key: trivy-${{ runner.os }}-${{ env.TRIVY_VERSION }}-${{ hashFiles('**/package-lock.json') }}
+          restore-keys: trivy-${{ runner.os }}-${{ env.TRIVY_VERSION }}-
+
+      - name: Instalar Trivy
+        run: |
+          mkdir -p ~/trivy-bin
+          if ! ~/trivy-bin/trivy --version 2>/dev/null | grep -q "${TRIVY_VERSION}"; then
+            BASE="https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}"
+            FILE="trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
+            curl -fsSL "${BASE}/${FILE}" -o "/tmp/${FILE}"
+            curl -fsSL "${BASE}/trivy_${TRIVY_VERSION}_checksums.txt" -o /tmp/trivy-checksums.txt
+            (cd /tmp && grep " ${FILE}\$" trivy-checksums.txt | sha256sum -c -)
+            tar -xzf "/tmp/${FILE}" -C ~/trivy-bin trivy
+          fi
+          echo "$HOME/trivy-bin" >> "$GITHUB_PATH"
+
+      - name: SCA con Trivy
+        run: |
+          trivy fs . --scanners vuln --pkg-types library \
+            --skip-dirs .git,node_modules,vapt-lab \
+            --format json --output trivy-sca.json
+
+      - name: Gate SCA
+        run: node .github/scripts/check-sca.js trivy-sca.json
+
+      - name: Generar SBOM CycloneDX
+        run: |
+          trivy fs . --format cyclonedx \
+            --skip-dirs .git,node_modules,vapt-lab \
+            --output sbom-cyclonedx.json
+          node -e 'const s=JSON.parse(require("fs").readFileSync("sbom-cyclonedx.json","utf8"));if(s.bomFormat!=="CycloneDX")process.exit(1);console.log("SBOM CycloneDX "+s.specVersion+" con "+(s.components||[]).length+" componentes")'
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sbom-cyclonedx-${{ github.sha }}
+          path: sbom-cyclonedx.json
+          retention-days: 90
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: trivy-sca-${{ github.run_number }}
+          path: trivy-sca.json
+          if-no-files-found: ignore
+          retention-days: 30
