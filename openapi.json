@@ -1,0 +1,34 @@
+{
+  "openapi": "3.0.3",
+  "info": { "title": "FinanzautosPrueba Staging API", "version": "1.0.0" },
+  "servers": [{ "url": "http://127.0.0.1:3000" }],
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": { "type": "http", "scheme": "bearer", "bearerFormat": "JWT" }
+    }
+  },
+  "security": [{ "bearerAuth": [] }],
+  "paths": {
+    "/health": {
+      "get": { "security": [], "summary": "Healthcheck del servicio", "responses": { "200": { "description": "OK" } } }
+    },
+    "/api/items": {
+      "get": {
+        "summary": "Listar recursos autenticados",
+        "responses": { "200": { "description": "Lista de recursos" }, "401": { "description": "No autorizado" } }
+      },
+      "post": {
+        "summary": "Crear recurso autenticado",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "type": "object", "required": ["name"], "properties": { "name": { "type": "string", "example": "plan-premium" } } }
+            }
+          }
+        },
+        "responses": { "201": { "description": "Creado" }, "400": { "description": "Nombre invalido" }, "401": { "description": "No autorizado" } }
+      }
+    }
+  }
+}
