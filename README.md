@@ -115,6 +115,32 @@ Activar el hook de Gitleaks una sola vez por clon:
 git config core.hooksPath .githooks
 ```
 
+### Todo el entorno con un comando (Docker Compose)
+
+[`docker-compose.yml`](docker-compose.yml) levanta la aplicación del pipeline en `http://127.0.0.1:3000` y el laboratorio VAPT
+corregido en `http://127.0.0.1:4000`. Los contenedores corren como usuario sin privilegios, con el sistema de archivos de solo
+lectura y sin capabilities, y los puertos solo se publican en la máquina local.
+
+Primero se crea el `.env` con secretos aleatorios. Ese archivo no se versiona:
+
+```powershell
+function New-Secreto { $b = New-Object byte[] 36; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); [Convert]::ToBase64String($b).Replace('+','A').Replace('/','B').Replace('=','') }; "JWT_SECRET=$(New-Secreto)`nADMIN_API_KEY=$(New-Secreto)`nADMIN_PASSWORD=$(New-Secreto)" | Set-Content -Encoding ascii .env
+```
+
+Y luego:
+
+```powershell
+docker compose up -d --build
+```
+
+Para comprobar el laboratorio, por ejemplo con la PoC de V01, que debe responder 400:
+
+```powershell
+curl.exe -i -G "http://127.0.0.1:4000/items" --data-urlencode "q=' OR '1'='1"
+```
+
+Para apagarlo: `docker compose down`.
+
 ### Aplicación del pipeline (`src/`)
 
 Las rutas `/api/items` piden un JWT HS256 firmado con `JWT_SECRET`. Sin esa variable responden 401.
@@ -269,8 +295,8 @@ la IP no era Tor, y solo comparar fuentes lo destapó.
 
 ### Próximos pasos
 
-1. Proteger `main` con el check «Gate de seguridad», dos aprobaciones y revisión de CODEOWNERS.
-2. Un `docker-compose` que levante la aplicación y el laboratorio con un solo comando.
+1. Sumar un segundo revisor real en `CODEOWNERS`, para que el PR del break-glass pueda juntar dos aprobaciones sin bypass.
+2. Escanear también la imagen del laboratorio con Trivy, que hoy solo se construye para la demo con Docker Compose.
 3. Hacer configurable la retención de los log groups de WAF, ECS y CloudTrail, que hoy es de 365 días en todos los entornos.
 4. Activar el registro de consultas en RDS (`log_statement`), que hoy solo registra conexiones.
 5. Ejecutar el plan de remediación del incidente, empezando por las tres acciones P1 que lo habrían cortado en sus primeros
