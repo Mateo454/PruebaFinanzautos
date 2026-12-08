@@ -1,0 +1,38 @@
+title: AdministratorAccess adjuntada a un usuario IAM fuera del horario laboral
+id: 5b88d3d9-5c30-4f33-a932-b52e5d1f6c7d
+status: experimental
+description: |
+  Detecta AttachUserPolicy con la política administrada AdministratorAccess entre las 00:00 y las 05:59:59 UTC.
+  En el incidente FleetPay el atacante le adjuntó AdministratorAccess al usuario de servicio svc-monitoring 22 minutos
+  después de entrar. La regla alerta aunque la llamada falle, porque un intento denegado también es una señal.
+  La hora se toma de eventTime, que CloudTrail siempre guarda en UTC con el formato 2026-11-18T03:12:45Z.
+references:
+  - https://attack.mitre.org/techniques/T1098/003/
+  - https://docs.aws.amazon.com/IAM/latest/APIReference/API_AttachUserPolicy.html
+author: Mateo Marin Florez
+date: 2026-12-07
+tags:
+  - attack.privilege-escalation
+  - attack.persistence
+  - attack.t1098.003
+logsource:
+  product: aws
+  service: cloudtrail
+detection:
+  selection:
+    eventSource: iam.amazonaws.com
+    eventName: AttachUserPolicy
+    requestParameters.policyArn|endswith: ':policy/AdministratorAccess'
+  fuera_de_horario:
+    eventTime|re: 'T0[0-5]:[0-5][0-9]:[0-5][0-9]'
+  condition: selection and fuera_de_horario
+fields:
+  - eventTime
+  - userIdentity.arn
+  - requestParameters.userName
+  - sourceIPAddress
+  - errorCode
+falsepositives:
+  - Una ventana de cambios nocturna aprobada en la que un administrador da permisos a una cuenta break-glass. Tiene que haber un ticket de cambio a esa misma hora.
+  - Un pipeline de IaC que crea usuarios con permisos de administrador. Con buenas prácticas eso no pasa, porque se usan roles y no usuarios, así que igual vale la pena revisarlo.
+level: high

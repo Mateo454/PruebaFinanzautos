@@ -1,0 +1,55 @@
+title: S3 GetObject hecho por un usuario IAM
+id: 7bdec4d3-0f06-4739-8caf-ffd6e5f329d8
+name: aws_s3_getobject_usuario_iam
+status: experimental
+description: |
+  Cada lectura de un objeto de S3 hecha por un usuario IAM. Por sí sola no alerta, por eso es informational.
+  La correlación de abajo es la que cuenta cuántas hay.
+  Necesita los eventos de datos de S3 activos en CloudTrail, porque sin ellos GetObject no queda registrado.
+author: Mateo Marin Florez
+date: 2026-12-07
+tags:
+  - attack.collection
+  - attack.t1530
+logsource:
+  product: aws
+  service: cloudtrail
+detection:
+  selection:
+    eventSource: s3.amazonaws.com
+    eventName: GetObject
+    userIdentity.type: IAMUser
+  condition: selection
+falsepositives:
+  - Cualquier lectura normal de un usuario IAM. Por eso esta regla no alerta sola.
+level: informational
+---
+title: Descarga masiva de S3 - más de 100 GetObject en 5 minutos del mismo usuario IAM sobre el mismo bucket
+id: ff529fa0-fd48-4087-b99e-3c427836b778
+status: experimental
+description: |
+  Más de 100 lecturas de objetos en 5 minutos de un mismo usuario IAM sobre un mismo bucket. En el incidente FleetPay,
+  svc-monitoring hizo 387 GetObject en 8 minutos sobre fleetpay-prod-drivers, unos 48 por minuto o 240 cada 5 minutos.
+  El umbral de 100 hay que ajustarlo con el uso normal de cada bucket.
+references:
+  - https://attack.mitre.org/techniques/T1530/
+author: Mateo Marin Florez
+date: 2026-12-07
+tags:
+  - attack.collection
+  - attack.exfiltration
+  - attack.t1530
+correlation:
+  type: event_count
+  rules:
+    - aws_s3_getobject_usuario_iam
+  group-by:
+    - userIdentity.arn
+    - requestParameters.bucketName
+  timespan: 5m
+  condition:
+    gt: 100
+falsepositives:
+  - Respaldos, sincronizaciones con aws s3 sync o procesos ETL que usan usuarios IAM con llaves de acceso. Deberían usar roles. Mientras eso cambia, se pueden excluir por ARN una vez validados.
+  - Migraciones de datos planificadas.
+level: high

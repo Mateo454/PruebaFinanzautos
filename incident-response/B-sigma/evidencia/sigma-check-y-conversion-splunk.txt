@@ -1,0 +1,25 @@
+﻿4.1.2 (online pypi.org: 4.1.2)
+=== sigma check
+Checking Sigma rules
+
+=== Summary ===
+Found 0 errors, 0 condition errors and 0 issues.
+No rule errors found.
+No condition errors found.
+No validation issues found.
+exit check: 0
+=== sigma convert -t splunk
+eventSource="iam.amazonaws.com" eventName="AttachUserPolicy" requestParameters.policyArn="*:policy/AdministratorAccess"
+| regex eventTime="T0[0-5]:[0-5][0-9]:[0-5][0-9]" | table eventTime,userIdentity.arn,requestParameters.userName,sourceIPAddress,errorCode
+
+eventSource="cloudtrail.amazonaws.com" (eventName IN ("DeleteTrail", "StopLogging")) | table eventTime,eventName,userIdentity.arn,sourceIPAddress,errorCode,requestParameters.name
+
+("cs-uri-query" IN ("*' or '1'='1*", "*' or 1=1*", "*%27%20or%201%3D1*", "*%27+or+1%3D1*", "*%27%20OR%20%271%27%3D%271*") OR "cs-uri-query" IN ("*union select*", "*union all select*", "*union%20select*", "*union+select*", "*union%20all%20select*") OR "cs-uri-query" IN ("*sleep(*", "*sleep%28*", "*pg_sleep*", "*benchmark(*", "*waitfor delay*", "*waitfor%20delay*") OR "cs-uri-query" IN ("*information_schema*", "*pg_catalog*", "*sysobjects*", "*xp_cmdshell*", "*load_file(*", "*into outfile*") OR "cs-uri-query" IN ("*'--*", "*';--*", "*%27--*", "*%27%3B--*", "*'/*")) NOT "sc-status"=404 | table c-ip,cs-method,cs-uri-stem,cs-uri-query,sc-status,cs-user-agent
+
+eventSource="s3.amazonaws.com" eventName="GetObject" userIdentity.type="IAMUser"
+
+| bin _time span=5m
+| stats count as event_count by _time userIdentity.arn requestParameters.bucketName
+
+| search event_count > 100
+exit convert: 0

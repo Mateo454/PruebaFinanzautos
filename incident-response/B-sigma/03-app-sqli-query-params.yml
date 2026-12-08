@@ -1,0 +1,70 @@
+title: Patrones de inyección SQL en los parámetros de la URL
+id: 29e1e166-34ce-41c8-b5bc-228594cc6667
+status: experimental
+description: |
+  Busca firmas comunes de inyección SQL en la query string de las peticiones a la aplicación. Cubre tautologías,
+  UNION SELECT, funciones de retardo para blind SQLi, consultas al catálogo y comentarios SQL, también codificadas en URL,
+  porque el log de acceso guarda la query tal como llegó. Las respuestas 404 no cuentan, para no alertar por escáneres
+  que prueban rutas que no existen.
+references:
+  - https://owasp.org/www-community/attacks/SQL_Injection
+  - https://attack.mitre.org/techniques/T1190/
+author: Mateo Marin Florez
+date: 2026-12-07
+tags:
+  - attack.initial-access
+  - attack.t1190
+logsource:
+  category: webserver
+detection:
+  sqli_tautologia:
+    cs-uri-query|contains:
+      - "' or '1'='1"
+      - "' or 1=1"
+      - '%27%20or%201%3D1'
+      - '%27+or+1%3D1'
+      - '%27%20OR%20%271%27%3D%271'
+  sqli_union:
+    cs-uri-query|contains:
+      - 'union select'
+      - 'union all select'
+      - 'union%20select'
+      - 'union+select'
+      - 'union%20all%20select'
+  sqli_retardo:
+    cs-uri-query|contains:
+      - 'sleep('
+      - 'sleep%28'
+      - 'pg_sleep'
+      - 'benchmark('
+      - 'waitfor delay'
+      - 'waitfor%20delay'
+  sqli_catalogo:
+    cs-uri-query|contains:
+      - 'information_schema'
+      - 'pg_catalog'
+      - 'sysobjects'
+      - 'xp_cmdshell'
+      - 'load_file('
+      - 'into outfile'
+  sqli_comentario:
+    cs-uri-query|contains:
+      - "'--"
+      - "';--"
+      - '%27--'
+      - '%27%3B--'
+      - "'/*"
+  filtro_no_encontrado:
+    sc-status: 404
+  condition: 1 of sqli_* and not filtro_no_encontrado
+fields:
+  - c-ip
+  - cs-method
+  - cs-uri-stem
+  - cs-uri-query
+  - sc-status
+  - cs-user-agent
+falsepositives:
+  - Pruebas de penetración o escaneos DAST autorizados, como el de OWASP ZAP en el pipeline. Se pueden excluir por la IP o el user agent del escáner.
+  - Un campo de búsqueda libre donde alguien escribe algo como "union select" o "sleep(".
+level: high

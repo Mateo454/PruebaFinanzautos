@@ -1,0 +1,38 @@
+title: Intento de borrar o detener CloudTrail (antiforense)
+id: 62f3217f-3f43-47f5-b1ea-4b365afe3b84
+status: experimental
+description: |
+  Detecta DeleteTrail y StopLogging contra CloudTrail, funcionen o no. En el incidente FleetPay un SCP bloqueó el
+  DeleteTrail y la llamada devolvió AccessDenied, así que una regla que mirara solo las llamadas exitosas no habría alertado.
+  Por eso no se filtra por errorCode. El intento ya es el indicador.
+  En ATT&CK v14 esto es T1562.008, de Defense Evasion. En la versión actual, que es la que valida sigma-cli, pasó a
+  T1685.002 (Disable or Modify Cloud Log) dentro de Defense Impairment. Las etiquetas usan la versión actual.
+references:
+  - https://attack.mitre.org/versions/v14/techniques/T1562/008/
+  - https://attack.mitre.org/techniques/T1685/002/
+  - https://docs.aws.amazon.com/awscloudtrail/latest/APIReference/API_DeleteTrail.html
+author: Mateo Marin Florez
+date: 2026-12-07
+tags:
+  - attack.defense-impairment
+  - attack.t1685.002
+logsource:
+  product: aws
+  service: cloudtrail
+detection:
+  selection:
+    eventSource: cloudtrail.amazonaws.com
+    eventName:
+      - DeleteTrail
+      - StopLogging
+  condition: selection
+fields:
+  - eventTime
+  - eventName
+  - userIdentity.arn
+  - sourceIPAddress
+  - errorCode
+  - requestParameters.name
+falsepositives:
+  - El cierre planificado de una cuenta, con su ticket de cambio aprobado. Aun así hay que confirmarlo con el responsable antes de cerrar la alerta.
+level: critical
