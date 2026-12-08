@@ -1,0 +1,10 @@
+﻿terraform scan results:
+
+Passed checks: 497, Failed checks: 1, Skipped checks: 30
+
+Check: CKV_AWS_338: "Ensure CloudWatch log groups retains logs for at least 1 year"
+	FAILED for resource: module.vpc.aws_cloudwatch_log_group.flow
+	File: /../../terraform-modules/vpc/main.tf:361-367
+	Calling File: /main.tf:63-76
+	Guide: https://docs.prismacloud.io/en/enterprise-edition/policy-reference/aws-policies/aws-logging-policies/bc-aws-338
+
