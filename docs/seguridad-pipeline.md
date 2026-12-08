@@ -74,11 +74,16 @@ Cada job tiene su `timeout-minutes`. En A son 10 y 10. En B son 15. En C son 15 
 - En los PR, Semgrep usa `--baseline-commit` y solo reporta lo nuevo.
 - El alcance está acotado. Trivy salta `node_modules`, y ZAP tiene `maxScanDurationInMins: 5` y un spider de 2 minutos.
 
-| Workflow | Duración medida | Fecha |
-|---|---|---|
-| A | _pendiente: anotar tras la primera ejecución_ | |
-| B | _pendiente_ | |
-| C | _pendiente_ | |
+Duraciones medidas en GitHub Actions el 8 de diciembre de 2026, sobre las ejecuciones por push a `main`, una por commit:
+
+| Workflow | Ejecuciones | Promedio | Mínima | Máxima |
+|---|---|---|---|---|
+| A · SAST + SCA + SBOM | 20 | 29 s | 22 s | 38 s |
+| B · DAST autenticado | 19 | 75 s | 68 s | 92 s |
+| C · Container + IaC + Secrets | 18 | 81 s | 65 s | 102 s |
+
+Como los tres corren en paralelo, el pipeline completo tarda lo que el más lento: menos de 2 minutos, muy por debajo del
+límite de 15.
 
 ## Probar los gates en local
 
