@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if ! command -v gitleaks >/dev/null 2>&1; then
+  echo "ERROR: 'gitleaks' no está instalado en el sistema. Instálalo para proteger los commits."
+  exit 1
+fi
+
+echo "Ejecutando Gitleaks en cambios staged..."
+gitleaks protect --staged --config .gitleaks.toml --redact --verbose

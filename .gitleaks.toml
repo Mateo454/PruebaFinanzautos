@@ -1,0 +1,30 @@
+title = "FinanzautosPrueba Gitleaks Rules"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "aws-access-key-custom"
+description = "AWS Access Key ID detected"
+regex = '''AKIA[0-9A-Z]{16}'''
+keywords = ["AKIA"]
+
+[[rules]]
+id = "jwt-token-custom"
+description = "JSON Web Token (JWT) detected"
+regex = '''eyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}'''
+keywords = ["eyJ"]
+
+[[rules]]
+id = "db-password-custom"
+description = "Database password or connection string secret detected"
+regex = '''(?i)(db_password|database_password|postgres_password|mysql_password)\s*[:=]\s*['"]?[^\s'"\n]{6,}['"]?|(postgres|postgresql|mysql|mongodb):\/\/[^:\s]+:[^@\s]+@'''
+keywords = ["password", "postgres://", "postgresql://", "mysql://", "mongodb://"]
+
+# Falso positivo conocido. Los tests de vapt-lab usan JWT inventados para comprobar que el
+# sanitizador de logs los redacta (test/redact.test.js). No son credenciales reales.
+# Lo agregó Mateo454 el 2026-12-07.
+[[allowlists]]
+description = "Fixtures de pruebas de vapt-lab con JWT ficticios"
+targetRules = ["jwt-token-custom"]
+paths = ['''vapt-lab/test/.*\.test\.js''']
