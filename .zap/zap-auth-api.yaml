@@ -1,0 +1,53 @@
+env:
+  contexts:
+    - name: staging-api
+      urls:
+        - "${STAGING_TARGET_URL}"
+      includePaths:
+        - "${STAGING_TARGET_URL}.*"
+      authentication:
+        method: manual
+      users:
+        - name: staging-bearer-user
+          credentials: {}
+  parameters:
+    failOnError: true
+    progressToStdout: true
+
+jobs:
+  - type: replacer
+    parameters:
+      deleteAllRules: false
+    rules:
+      - description: Inject Bearer JWT header
+        url: "${STAGING_TARGET_URL}.*"
+        matchType: req_header
+        matchString: Authorization
+        matchRegex: false
+        replacementString: "Bearer ${ZAP_JWT_TOKEN}"
+        initiators: []
+
+  - type: openapi
+    parameters:
+      apiFile: /zap/wrk/openapi.json
+      targetUrl: "${STAGING_TARGET_URL}"
+
+  - type: spider
+    parameters:
+      context: staging-api
+      user: staging-bearer-user
+      maxDuration: 2
+      maxDepth: 3
+
+  - type: activeScan
+    parameters:
+      context: staging-api
+      user: staging-bearer-user
+      maxRuleDurationInMins: 2
+      maxScanDurationInMins: 5
+
+  - type: report
+    parameters:
+      template: traditional-json
+      reportDir: /zap/wrk/out
+      reportFile: zap-report

@@ -1,0 +1,145 @@
+name: B - DAST Autenticado (OWASP ZAP)
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  dast-zap:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      STAGING_TARGET_URL: http://127.0.0.1:3000
+      PORT: "3000"
+      ZAP_IMAGE: ghcr.io/zaproxy/zaproxy:2.16.0
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Instalar dependencias
+        run: npm ci --no-audit --no-fund
+
+      - name: Levantar staging y generar el JWT de prueba
+        run: |
+          # Secreto nuevo en cada ejecución y enmascarado en el log. Así no hay credenciales en el repo.
+          JWT_SECRET="$(openssl rand -hex 32)"
+          echo "::add-mask::$JWT_SECRET"
+          export JWT_SECRET
+
+          node .github/scripts/staging-server.js >> staging.log 2>&1 &
+          echo "APP_PID=$!" >> "$GITHUB_ENV"
+
+          for i in $(seq 1 30); do
+            curl -sf "${STAGING_TARGET_URL}/health" > /dev/null && READY=1 && break
+            sleep 1
+          done
+          if [ "${READY:-0}" != "1" ]; then
+            echo "El staging no respondió. Log:"; cat staging.log; exit 1
+          fi
+
+          TOKEN="$(node -e '
+            const crypto = require("crypto");
+            const b64 = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
+            const now = Math.floor(Date.now() / 1000);
+            const h = b64({ alg: "HS256", typ: "JWT" });
+            const p = b64({ sub: "zap-dast", role: "staging-tester", iat: now, exp: now + 3600 });
+            const s = crypto.createHmac("sha256", process.env.JWT_SECRET).update(h + "." + p).digest("base64url");
+            process.stdout.write(h + "." + p + "." + s);
+          ')"
+          echo "::add-mask::$TOKEN"
+          echo "ZAP_JWT_TOKEN=$TOKEN" >> "$GITHUB_ENV"
+
+          # Vaciamos el log para que la cobertura cuente solo el tráfico de ZAP.
+          : > staging.log
+
+      - name: Escaneo con OWASP ZAP
+        run: |
+          mkdir -p zap-out && chmod 777 zap-out
+          envsubst '${STAGING_TARGET_URL} ${ZAP_JWT_TOKEN}' < .zap/zap-auth-api.yaml > zap-out/resolved-plan.yaml
+          docker run --rm --network host \
+            -v "${{ github.workspace }}/openapi.json:/zap/wrk/openapi.json:ro" \
+            -v "${{ github.workspace }}/zap-out:/zap/wrk/out" \
+            "${ZAP_IMAGE}" zap.sh -cmd -autorun /zap/wrk/out/resolved-plan.yaml || RC=$?
+          # ZAP sale con 2 cuando el plan solo dejó advertencias. No es un fallo, porque los hallazgos
+          # los revisa el paso de bloqueo. Con 1 o 3 sí hubo un error.
+          if [ "${RC:-0}" -ne 0 ] && [ "${RC:-0}" -ne 2 ]; then echo "ZAP terminó con error (código ${RC})"; exit "${RC}"; fi
+          rm -f zap-out/resolved-plan.yaml # lleva el token dentro
+
+      - name: Cobertura del OpenAPI >= 80 %
+        run: node .github/scripts/openapi-coverage.js openapi.json staging.log 80
+
+      - name: Bloquear HIGH/CRITICAL y separar MEDIUM
+        run: |
+          node - <<'EOF'
+          const fs = require("fs");
+          const file = fs.readdirSync("zap-out").find((f) => f.endsWith(".json") && f !== "medium-alerts.json");
+          if (!file) { console.error("No hay reporte JSON de ZAP en zap-out/"); process.exit(1); }
+          const report = JSON.parse(fs.readFileSync(`zap-out/${file}`, "utf8"));
+          const alerts = (report.site ?? []).flatMap((s) => s.alerts ?? []);
+          const high = alerts.filter((a) => Number(a.riskcode) >= 3);
+          const medium = alerts.filter((a) => Number(a.riskcode) === 2);
+          fs.writeFileSync("zap-out/medium-alerts.json", JSON.stringify(medium, null, 2));
+          console.log(`ZAP: ${high.length} HIGH/CRITICAL, ${medium.length} MEDIUM`);
+          if (high.length > 0) {
+            for (const a of high) {
+              console.error(`  - [${a.riskdesc}] ${a.name}`);
+              for (const i of (a.instances ?? []).slice(0, 5)) {
+                console.error(`      ${i.method} ${i.uri} param=${i.param ?? "-"} ataque=${JSON.stringify(i.attack ?? "")} evidencia=${JSON.stringify((i.evidence ?? "").slice(0, 120))}`);
+              }
+            }
+            console.error("DAST BLOQUEADO por hallazgos HIGH/CRITICAL");
+            process.exit(1);
+          }
+          EOF
+
+      - name: Abrir un issue por cada alerta MEDIUM nueva
+        if: always()
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require("fs");
+            const file = "zap-out/medium-alerts.json";
+            if (!fs.existsSync(file)) return;
+            const alerts = JSON.parse(fs.readFileSync(file, "utf8"));
+            if (alerts.length === 0) return;
+            const { owner, repo } = context.repo;
+            try {
+              await github.rest.issues.getLabel({ owner, repo, name: "security/medium" });
+            } catch {
+              await github.rest.issues.createLabel({ owner, repo, name: "security/medium", color: "e11d48", description: "Hallazgo MEDIUM de OWASP ZAP (DAST)" });
+            }
+            const open = await github.paginate(github.rest.issues.listForRepo, { owner, repo, state: "open", labels: "security/medium", per_page: 100 });
+            const strip = (s) => (s || "").replace(/<[^>]+>/g, " ").trim();
+            for (const a of alerts) {
+              const title = `[DAST MEDIUM] ${a.name}`;
+              if (open.some((i) => i.title === title)) continue; // ya hay uno abierto
+              await github.rest.issues.create({
+                owner, repo, title, labels: ["security/medium"],
+                body: [`### Hallazgo MEDIUM (DAST autenticado)`, `- **Riesgo:** ${a.riskdesc || "Medium"}`, `- **Commit:** \`${context.sha}\``, `- **Run:** ${context.serverUrl}/${owner}/${repo}/actions/runs/${context.runId}`, ``, `#### Descripción`, strip(a.desc), ``, `#### Solución`, strip(a.solution)].join("\n"),
+              });
+            }
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: zap-report-${{ github.run_number }}
+          path: |
+            zap-out/*.json
+            staging.log
+          if-no-files-found: ignore
+          retention-days: 30
+
+      - name: Detener staging
+        if: always()
+        run: kill "${APP_PID:-0}" 2>/dev/null || true
