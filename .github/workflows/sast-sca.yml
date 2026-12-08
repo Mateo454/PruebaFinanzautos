@@ -43,6 +43,8 @@ jobs:
           SEMGREP_SEND_METRICS: "off"
         run: |
           # En un PR solo nos interesa lo nuevo frente a la rama base.
+          # Con --baseline-commit, Semgrep revisa todos los archivos cambiados aunque estén fuera de src,
+          # por eso el --include: sin él, un cambio en vapt-lab/ bloqueaba el gate.
           BASELINE=""
           if [ "${{ github.event_name }}" = "pull_request" ]; then
             BASELINE="--baseline-commit ${{ github.event.pull_request.base.sha }}"
@@ -50,7 +52,7 @@ jobs:
           semgrep scan \
             --config .semgrep/custom-rules.yml \
             --config p/javascript --config p/nodejs --config p/secrets \
-            --exclude node_modules --exclude "*.test.js" \
+            --exclude node_modules --exclude "*.test.js" --include "src/**" \
             --jobs 2 --timeout 30 --metrics=off ${BASELINE} \
             --json --output semgrep-report.json \
             src
