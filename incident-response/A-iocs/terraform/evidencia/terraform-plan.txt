@@ -1,0 +1,74 @@
+
+Terraform used the selected providers to generate the following execution
+plan. Resource actions are indicated with the following symbols:
+  + create
+
+Terraform will perform the following actions:
+
+  # aws_guardduty_threatintelset.iocs will be created
+  + resource "aws_guardduty_threatintelset" "iocs" {
+      + activate            = true
+      + arn                 = (known after apply)
+      + detector_id         = "12abc34d567e8fa901bc2d34e56789f0"
+      + format              = "TXT"
+      + id                  = (known after apply)
+      + location            = "https://s3.amazonaws.com/fleetpay-security-artifacts-123456789012/guardduty/threat-intel/ir-2026-fleetpay-6e2a395383ed.txt"
+      + name                = "ir-2026-fleetpay-iocs"
+      + region              = "us-east-2"
+      + tags_all            = {
+          + "Incident" = "ir-2026-fleetpay"
+          + "Project"  = "fleetpay-ir"
+          + "Purpose"  = "guardduty-threat-intel"
+        }
+      + threat_intel_set_id = (known after apply)
+    }
+
+  # aws_s3_object.lista will be created
+  + resource "aws_s3_object" "lista" {
+      + acl                                   = (known after apply)
+      + arn                                   = (known after apply)
+      + bucket                                = "fleetpay-security-artifacts-123456789012"
+      + bucket_key_enabled                    = (known after apply)
+      + checksum_algorithm                    = "SHA256"
+      + checksum_crc32                        = (known after apply)
+      + checksum_crc32c                       = (known after apply)
+      + checksum_crc64nvme                    = (known after apply)
+      + checksum_sha1                         = (known after apply)
+      + checksum_sha256                       = (known after apply)
+      + content                               = <<-EOT
+            185.220.101.22
+        EOT
+      + content_type                          = "text/plain"
+      + etag                                  = (known after apply)
+      + force_destroy                         = false
+      + id                                    = (known after apply)
+      + key                                   = "guardduty/threat-intel/ir-2026-fleetpay-6e2a395383ed.txt"
+      + kms_key_id                            = (known after apply)
+      + object_lock_event_hold                = (known after apply)
+      + object_lock_event_hold_duration_days  = (known after apply)
+      + object_lock_event_hold_duration_years = (known after apply)
+      + object_lock_retain_until_date         = (known after apply)
+      + region                                = "us-east-2"
+      + server_side_encryption                = "AES256"
+      + storage_class                         = (known after apply)
+      + tags_all                              = {
+          + "Incident" = "ir-2026-fleetpay"
+          + "Project"  = "fleetpay-ir"
+          + "Purpose"  = "guardduty-threat-intel"
+        }
+      + version_id                            = (known after apply)
+    }
+
+Plan: 2 to add, 0 to change, 0 to destroy.
+
+Changes to Outputs:
+  + ips_cargadas        = [
+      + "185.220.101.22",
+    ]
+  + threat_intel_set_id = (known after apply)
+  + ubicacion           = "https://s3.amazonaws.com/fleetpay-security-artifacts-123456789012/guardduty/threat-intel/ir-2026-fleetpay-6e2a395383ed.txt"
+
+─────────────────────────────────────────────────────────────────────────────
+
+Note: You didn't use the -out option to save this plan, so Terraform can't
+guarantee to take exactly these actions if you run "terraform apply" now.

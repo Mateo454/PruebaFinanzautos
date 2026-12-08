@@ -1,0 +1,29 @@
+
+Changes to Outputs:
+  + ips_cargadas = [
+      + "185.220.101.22",
+      + "10.0.2.45",
+      + "no-es-ip",
+    ]
+
+You can apply this plan to save these new output values to the Terraform
+state, without changing any real infrastructure.
+
+Error: Resource precondition failed
+
+  on main.tf line 37, in resource "aws_s3_object" "lista":
+  37:       condition     = length(local.ips_invalidas) == 0
+    ├────────────────
+    │ local.ips_invalidas is tuple with 1 element
+
+Hay líneas que no son una IPv4 ni un CIDR válido: no-es-ip
+
+Error: Resource precondition failed
+
+  on main.tf line 42, in resource "aws_s3_object" "lista":
+  42:       condition     = length(local.ips_privadas) == 0
+    ├────────────────
+    │ local.ips_privadas is tuple with 1 element
+
+El Threat Intel Set solo admite IPs públicas. Los hosts internos
+comprometidos se aíslan, no se listan: 10.0.2.45
