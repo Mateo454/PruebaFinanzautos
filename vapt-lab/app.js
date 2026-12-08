@@ -201,8 +201,10 @@ function createApp(options = {}) {
 
 if (require.main === module) {
   const port = Number(process.env.PORT) || 4000;
-  createApp().listen(port, "127.0.0.1", () => {
-    console.log(`VAPT lab escuchando en http://127.0.0.1:${port}`);
+  // Por defecto solo escucha en local. En Docker se usa HOST=0.0.0.0 y el puerto se publica solo en 127.0.0.1.
+  const host = process.env.HOST || "127.0.0.1";
+  createApp().listen(port, host, () => {
+    console.log(`VAPT lab escuchando en http://${host}:${port}`);
   });
 }
 
