@@ -1,0 +1,8 @@
+node_modules/
+.env
+*.log
+semgrep-report.json
+trivy-sca.json
+sbom-cyclonedx.json
+zap-out/
+checkov-full.txt
